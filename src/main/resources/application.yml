@@ -1,0 +1,39 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/postgres?currentSchema=agent_poc
+    username: postgres
+    password: "123"
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        default_schema: agent_poc
+        format_sql: true
+    show-sql: false
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:schema.sql
+
+langchain4j:
+  open-ai:
+    chat-model:
+      api-key: ${OPENAI_API_KEY:demo}
+      model-name: gpt-4o-mini
+      temperature: 0.1
+      log-requests: false
+      log-responses: false
+    embedding-model:
+      api-key: ${OPENAI_API_KEY:demo}
+      model-name: text-embedding-3-small
+
+server:
+  port: 8080
+
+logging:
+  level:
+    com.intuit: DEBUG
+    dev.langchain4j: WARN

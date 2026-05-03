@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>AI Agent POC - LangChain4j</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg"/>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f0f2f5; color: #1a1a2e; }
+        .app { display: grid; grid-template-columns: 340px 1fr; min-height: 100vh; }
+
+        /* Sidebar */
+        .sidebar { background: #1a1a2e; color: #e0e0e0; padding: 24px; overflow-y: auto; }
+        .sidebar h1 { font-size: 18px; color: #fff; margin-bottom: 4px; }
+        .sidebar .subtitle { font-size: 12px; color: #888; margin-bottom: 24px; }
+
+        .card { background: #16213e; border-radius: 12px; padding: 20px; margin-bottom: 20px; }
+        .card h2 { font-size: 14px; color: #7c83fd; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 16px; }
+
+        .form-group { margin-bottom: 12px; }
+        .form-group label { display: block; font-size: 12px; color: #aaa; margin-bottom: 4px; }
+        .form-group input, .form-group textarea, .form-group select {
+            width: 100%; padding: 8px 12px; background: #0f3460; border: 1px solid #333;
+            border-radius: 8px; color: #e0e0e0; font-size: 14px;
+        }
+        .form-group textarea { min-height: 80px; resize: vertical; }
+        .btn {
+            display: inline-block; padding: 10px 20px; border-radius: 8px; border: none;
+            cursor: pointer; font-size: 14px; font-weight: 600; transition: all 0.2s;
+        }
+        .btn-primary { background: #7c83fd; color: #fff; width: 100%; }
+        .btn-primary:hover { background: #5a61d4; }
+        .btn-sm { padding: 6px 12px; font-size: 12px; }
+        .btn-success { background: #27ae60; color: #fff; }
+        .btn-warning { background: #f39c12; color: #fff; }
+        .btn-danger { background: #e74c3c; color: #fff; }
+
+        /* Main */
+        .main { padding: 24px; overflow-y: auto; }
+        .main-header { margin-bottom: 24px; }
+        .main-header h2 { font-size: 22px; font-weight: 700; }
+        .main-header p { color: #666; font-size: 14px; margin-top: 4px; }
+
+        .tabs { display: flex; gap: 4px; margin-bottom: 24px; background: #fff; padding: 4px; border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+        .tab { flex: 1; padding: 10px; text-align: center; border-radius: 8px; cursor: pointer; font-size: 14px; color: #666; border: none; background: none; }
+        .tab.active { background: #7c83fd; color: #fff; font-weight: 600; }
+
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+
+        /* Task cards */
+        .task-grid { display: grid; gap: 16px; }
+        .task-card {
+            background: #fff; border-radius: 12px; padding: 18px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.06); border-left: 4px solid #ddd;
+        }
+        .task-card.COMPLETED { border-left-color: #27ae60; }
+        .task-card.HUMAN_IN_LOOP { border-left-color: #f39c12; }
+        .task-card.FAILED { border-left-color: #e74c3c; }
+        .task-card.IN_PROGRESS, .task-card.ROUTING { border-left-color: #3498db; }
+        .task-card.PENDING { border-left-color: #95a5a6; }
+
+        .task-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; }
+        .task-meta { font-size: 12px; color: #999; }
+        .status-badge {
+            display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 700;
+        }
+        .badge-COMPLETED { background: #d5f5e3; color: #27ae60; }
+        .badge-HUMAN_IN_LOOP { background: #fef9e7; color: #f39c12; }
+        .badge-FAILED { background: #fdedec; color: #e74c3c; }
+        .badge-IN_PROGRESS, .badge-ROUTING { background: #ebf5fb; color: #3498db; }
+        .badge-PENDING { background: #f2f3f4; color: #7f8c8d; }
+
+        .task-message { font-size: 14px; color: #333; margin-bottom: 8px; }
+        .task-result { font-size: 13px; color: #555; background: #f8f9fa; border-radius: 8px; padding: 10px; margin-top: 8px; }
+        .task-footer { display: flex; gap: 8px; align-items: center; margin-top: 10px; font-size: 12px; color: #999; }
+
+        .tag-badge { padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; }
+        .tag-MEDICAL { background: #fdedec; color: #c0392b; }
+        .tag-SHIPPING_REFILL { background: #eaf4fb; color: #2980b9; }
+        .tag-STOP_CANCEL { background: #fef9e7; color: #e67e22; }
+        .tag-GENERAL { background: #f2f3f4; color: #7f8c8d; }
+
+        /* Procedure cards */
+        .procedure-card {
+            background: #fff; border-radius: 12px; padding: 18px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.06); margin-bottom: 12px;
+        }
+        .procedure-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+        .procedure-name { font-weight: 600; font-size: 15px; }
+        .procedure-detail { font-size: 13px; color: #666; margin-bottom: 6px; }
+        .procedure-instruction { font-size: 13px; color: #555; background: #f8f9fa; border-radius: 8px; padding: 10px; }
+
+        /* HIL panel */
+        .hil-panel { background: #fff8e1; border: 1px solid #ffe082; border-radius: 12px; padding: 20px; margin-bottom: 16px; }
+        .hil-question { font-size: 14px; color: #555; margin-bottom: 12px; background: #fff; padding: 10px; border-radius: 8px; }
+
+        /* Spinner */
+        .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid #ddd; border-top-color: #7c83fd; border-radius: 50%; animation: spin 0.8s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .empty-state { text-align: center; padding: 48px; color: #aaa; }
+        .empty-state .icon { font-size: 48px; margin-bottom: 16px; }
+
+        #notification { position: fixed; bottom: 24px; right: 24px; padding: 12px 20px; border-radius: 10px; font-size: 14px; font-weight: 500; display: none; z-index: 999; }
+        #notification.success { background: #27ae60; color: #fff; }
+        #notification.error { background: #e74c3c; color: #fff; }
+    </style>
+</head>
+<body>
+<div class="app">
+    <!-- Sidebar: Forms -->
+    <div class="sidebar">
+        <h1>AI Agent POC</h1>
+        <p class="subtitle">LangChain4j · Router → Specialist → Summary</p>
+
+        <!-- Send Message -->
+        <div class="card">
+            <h2>Send Patient Message</h2>
+            <div class="form-group">
+                <label>Patient UID</label>
+                <input type="text" id="patientUid" value="patient-001"/>
+            </div>
+            <div class="form-group">
+                <label>Message</label>
+                <textarea id="messageInput" placeholder="e.g. When will my medication arrive?"></textarea>
+            </div>
+            <button class="btn btn-primary" onclick="sendMessage()">Send Message</button>
+            <div style="margin-top: 12px;">
+                <p style="font-size: 11px; color: #666; margin-bottom: 8px;">Quick examples:</p>
+                <div style="display: flex; flex-direction: column; gap: 4px;">
+                    <button class="btn btn-sm" style="background:#0f3460; color:#aaa; text-align:left" onclick="setExample('When will my refill arrive?')">Shipping query</button>
+                    <button class="btn btn-sm" style="background:#0f3460; color:#aaa; text-align:left" onclick="setExample('I want to stop my medication immediately')">Stop medication</button>
+                    <button class="btn btn-sm" style="background:#0f3460; color:#aaa; text-align:left" onclick="setExample('Can I get my prescription refilled early?')">Refill request</button>
+                    <button class="btn btn-sm" style="background:#0f3460; color:#aaa; text-align:left" onclick="setExample('I have concerns about my side effects')">Medical question</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Add Procedure -->
+        <div class="card">
+            <h2>Add HIL Procedure</h2>
+            <div class="form-group">
+                <label>Name</label>
+                <input type="text" id="procName" placeholder="e.g. Standard Refill Early Request"/>
+            </div>
+            <div class="form-group">
+                <label>Trigger Conditions (keywords, comma-separated)</label>
+                <input type="text" id="procTrigger" placeholder="e.g. refill, early, medication"/>
+            </div>
+            <div class="form-group">
+                <label>Response Instruction</label>
+                <textarea id="procInstruction" placeholder="What the agent should respond..."></textarea>
+            </div>
+            <div class="form-group">
+                <label>Escalation Rule</label>
+                <input type="text" id="procEscalation" placeholder="e.g. Escalate if patient insists"/>
+            </div>
+            <button class="btn btn-primary" onclick="addProcedure()">Add Procedure</button>
+        </div>
+    </div>
+
+    <!-- Main: Tasks and Procedures -->
+    <div class="main">
+        <div class="main-header">
+            <h2>Agent Dashboard</h2>
+            <p>Tasks process asynchronously · Auto-refreshes every 3s</p>
+        </div>
+
+        <div class="tabs">
+            <button class="tab active" onclick="switchTab('tasks')">All Tasks</button>
+            <button class="tab" onclick="switchTab('hil')">Needs Human</button>
+            <button class="tab" onclick="switchTab('procedures')">HIL Procedures</button>
+        </div>
+
+        <div id="tab-tasks" class="tab-content active">
+            <div id="tasks-container" class="task-grid">
+                <div class="empty-state"><div class="icon">&#128172;</div><p>No tasks yet. Send a message to get started.</p></div>
+            </div>
+        </div>
+
+        <div id="tab-hil" class="tab-content">
+            <div id="hil-container">
+                <div class="empty-state"><div class="icon">&#10003;</div><p>No tasks waiting for human input.</p></div>
+            </div>
+        </div>
+
+        <div id="tab-procedures" class="tab-content">
+            <div id="procedures-container">
+                <div class="empty-state"><div class="icon">&#128203;</div><p>No procedures yet. Add one in the sidebar.</p></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="notification"></div>
+
+<script>
+let currentTab = 'tasks';
+
+function switchTab(tab) {
+    currentTab = tab;
+    document.querySelectorAll('.tab').forEach((t, i) => {
+        t.classList.toggle('active', ['tasks', 'hil', 'procedures'][i] === tab);
+    });
+    document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+    document.getElementById('tab-' + tab).classList.add('active');
+}
+
+function setExample(text) {
+    document.getElementById('messageInput').value = text;
+}
+
+function notify(msg, type) {
+    type = type || 'success';
+    const el = document.getElementById('notification');
+    el.textContent = msg;
+    el.className = type;
+    el.style.display = 'block';
+    setTimeout(function() { el.style.display = 'none'; }, 3000);
+}
+
+async function sendMessage() {
+    const message = document.getElementById('messageInput').value.trim();
+    const patientUid = document.getElementById('patientUid').value.trim();
+    if (!message) { notify('Please enter a message', 'error'); return; }
+
+    try {
+        const res = await fetch('/api/tasks', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ message: message, patientUid: patientUid })
+        });
+        if (!res.ok) throw new Error('Failed to create task');
+        document.getElementById('messageInput').value = '';
+        notify('Task created! Processing...');
+        switchTab('tasks');
+        await refreshTasks();
+    } catch (e) {
+        notify('Error: ' + e.message, 'error');
+    }
+}
+
+async function refreshTasks() {
+    try {
+        const res = await fetch('/api/tasks');
+        const tasks = await res.json();
+        renderTasks(tasks);
+        renderHil(tasks.filter(function(t) { return t.status === 'HUMAN_IN_LOOP'; }));
+    } catch (e) {
+        console.error('Refresh failed', e);
+    }
+}
+
+async function refreshProcedures() {
+    try {
+        const res = await fetch('/api/procedures');
+        const procs = await res.json();
+        renderProcedures(procs);
+    } catch (e) {
+        console.error('Procedure refresh failed', e);
+    }
+}
+
+function renderTasks(tasks) {
+    const container = document.getElementById('tasks-container');
+    if (!tasks.length) {
+        container.innerHTML = '<div class="empty-state"><div class="icon">&#128172;</div><p>No tasks yet. Send a message to get started.</p></div>';
+        return;
+    }
+    container.innerHTML = tasks.map(function(t) {
+        return '<div class="task-card ' + t.status + '">' +
+            '<div class="task-header">' +
+            '<div>' +
+            '<span class="status-badge badge-' + t.status + '">' + t.status.replace('_', ' ') + '</span>' +
+            (t.status === 'IN_PROGRESS' || t.status === 'ROUTING' ? '<span class="spinner" style="margin-left:8px"></span>' : '') +
+            '</div>' +
+            '<div class="task-meta">' + escHtml(t.patientUid) + ' · ' + formatTime(t.createdAt) + '</div>' +
+            '</div>' +
+            '<div class="task-message">' + escHtml(t.originalMessage) + '</div>' +
+            (t.currentAgent ? '<div class="task-footer"><span>Agent: <strong>' + escHtml(t.currentAgent) + '</strong></span></div>' : '') +
+            (t.result ? '<div class="task-result">' + escHtml(t.result) + '</div>' : '') +
+            (t.tag ? '<div class="task-footer"><span class="tag-badge tag-' + t.tag + '">' + t.tag + '</span></div>' : '') +
+            '</div>';
+    }).join('');
+}
+
+function renderHil(tasks) {
+    const container = document.getElementById('hil-container');
+    if (!tasks.length) {
+        container.innerHTML = '<div class="empty-state"><div class="icon">&#10003;</div><p>No tasks waiting for human input.</p></div>';
+        return;
+    }
+    container.innerHTML = tasks.map(function(t) {
+        return '<div class="hil-panel">' +
+            '<div class="task-header">' +
+            '<strong>Task needs human input</strong>' +
+            '<span class="task-meta">' + formatTime(t.createdAt) + '</span>' +
+            '</div>' +
+            '<div class="task-message" style="margin-bottom:8px">Patient: ' + escHtml(t.originalMessage) + '</div>' +
+            (t.humanQuestion ? '<div class="hil-question"><strong>Question for nurse:</strong> ' + escHtml(t.humanQuestion) + '</div>' : '') +
+            '<div style="display:flex; gap:8px; align-items:center">' +
+            '<input type="text" id="hil-input-' + t.id + '" placeholder="Enter your response as a nurse..."' +
+            ' style="flex:1; padding:8px 12px; border:1px solid #ffe082; border-radius:8px; font-size:14px"/>' +
+            '<button class="btn btn-sm btn-success" onclick="resumeTask(\'' + t.id + '\')">Reply</button>' +
+            '</div>' +
+            '</div>';
+    }).join('');
+}
+
+async function resumeTask(taskId) {
+    const input = document.getElementById('hil-input-' + taskId);
+    const response = input.value.trim();
+    if (!response) { notify('Please enter a response', 'error'); return; }
+
+    try {
+        const res = await fetch('/api/tasks/' + taskId + '/resume', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ humanResponse: response })
+        });
+        if (!res.ok) throw new Error('Failed to resume task');
+        notify('Response submitted. Task resuming...');
+        await refreshTasks();
+    } catch (e) {
+        notify('Error: ' + e.message, 'error');
+    }
+}
+
+async function addProcedure() {
+    const name = document.getElementById('procName').value.trim();
+    const triggerConditions = document.getElementById('procTrigger').value.trim();
+    const messageInstruction = document.getElementById('procInstruction').value.trim();
+    const escalationRule = document.getElementById('procEscalation').value.trim();
+
+    if (!name || !triggerConditions || !messageInstruction) {
+        notify('Name, trigger conditions, and instruction are required', 'error');
+        return;
+    }
+
+    try {
+        const res = await fetch('/api/procedures', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ name: name, triggerConditions: triggerConditions, messageInstruction: messageInstruction, escalationRule: escalationRule })
+        });
+        if (!res.ok) throw new Error('Failed to create procedure');
+        notify('Procedure created!');
+        document.getElementById('procName').value = '';
+        document.getElementById('procTrigger').value = '';
+        document.getElementById('procInstruction').value = '';
+        document.getElementById('procEscalation').value = '';
+        await refreshProcedures();
+        switchTab('procedures');
+    } catch (e) {
+        notify('Error: ' + e.message, 'error');
+    }
+}
+
+async function reviewProcedure(id) {
+    const reviewer = prompt('Enter reviewer name:');
+    if (!reviewer) return;
+    try {
+        await fetch('/api/procedures/' + id + '/review?reviewedBy=' + encodeURIComponent(reviewer), { method: 'POST' });
+        notify('Procedure approved!');
+        await refreshProcedures();
+    } catch(e) {
+        notify('Error: ' + e.message, 'error');
+    }
+}
+
+function renderProcedures(procs) {
+    const container = document.getElementById('procedures-container');
+    if (!procs.length) {
+        container.innerHTML = '<div class="empty-state"><div class="icon">&#128203;</div><p>No procedures yet. Add one in the sidebar.</p></div>';
+        return;
+    }
+    container.innerHTML = procs.map(function(p) {
+        return '<div class="procedure-card">' +
+            '<div class="procedure-header">' +
+            '<span class="procedure-name">' + escHtml(p.name) + '</span>' +
+            '<div style="display:flex; gap:8px; align-items:center">' +
+            (p.reviewed
+                ? '<span class="status-badge badge-COMPLETED">Reviewed by ' + escHtml(p.reviewedBy || '') + '</span>'
+                : '<button class="btn btn-sm btn-warning" onclick="reviewProcedure(\'' + p.id + '\')">Approve</button>') +
+            (p.activeBln ? '<span class="status-badge badge-COMPLETED">Active</span>' : '<span class="status-badge badge-FAILED">Inactive</span>') +
+            '</div>' +
+            '</div>' +
+            '<div class="procedure-detail">Triggers: <em>' + escHtml(p.triggerConditions) + '</em></div>' +
+            (p.escalationRule ? '<div class="procedure-detail">Escalation: ' + escHtml(p.escalationRule) + '</div>' : '') +
+            '<div class="procedure-instruction">' + escHtml(p.messageInstruction) + '</div>' +
+            '<div class="task-footer" style="margin-top:8px">Matched ' + p.matchedCnt + ' times' + (p.lastMatched ? ' · Last: ' + formatTime(p.lastMatched) : '') + '</div>' +
+            '</div>';
+    }).join('');
+}
+
+function escHtml(str) {
+    if (!str) return '';
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function formatTime(ts) {
+    if (!ts) return '';
+    return new Date(ts).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+}
+
+// Auto-refresh every 3 seconds
+setInterval(function() {
+    refreshTasks();
+    refreshProcedures();
+}, 3000);
+
+// Initial load
+refreshTasks();
+refreshProcedures();
+</script>
+</body>
+</html>
